@@ -1,0 +1,21 @@
+student_id,name,gender,math_score,reading_score,writing_score
+S001,Aisha Khan,female,78,82,80
+S002,Omar Hassan,male,65,70,68
+S003,Layla Ahmed,female,88,92,90
+S004,Yusuf Ali,male,45,50,47
+S005,Mariam Saleh,female,55,60,58
+S006,Khalid Noor,male,35,42,38
+S007,Sara Ibrahim,female,72,68,75
+S008,Hamza Farouk,male,50,50,50
+S009,Noura Salem,female,60,48,52
+S010,Tariq Mansour,male,92,95,96
+S011,Huda Rashid,female,40,38,44
+S012,Ziad Karim,male,67,73,70
+S013,Amal Yousef,female,30,35,28
+S014,Faisal Omar,male,58,62,55
+S015,Reem Haddad,female,81,77,79
+S016,Bilal Nasser,male,48,52,49
+S017,Dina Qasem,female,70,66,71
+S018,Samir Tahir,male,25,40,33
+S019,Lina Barakat,female,85,80,88
+S020,Adnan Said,male,52,47,51
