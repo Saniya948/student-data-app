@@ -203,5 +203,47 @@ class InvalidInputTests(FileTestCase):
         self.assertIn("skipped", printed)
 
 
+class NewFunctionTests(FileTestCase):
+    """Tests for the functions added during the quality improvements."""
+
+    def test_parse_mark_accepts_valid_marks(self):
+        self.assertEqual(student_app.parse_mark("0"), 0.0)
+        self.assertEqual(student_app.parse_mark(" 55.5 "), 55.5)
+        self.assertEqual(student_app.parse_mark("100"), 100.0)
+
+    def test_parse_mark_rejects_invalid_marks(self):
+        for bad in ("abc", "", None, "100.1", "-0.1", "nan"):
+            with self.subTest(value=bad):
+                with self.assertRaises(ValueError):
+                    student_app.parse_mark(bad)
+
+    def test_error_message_names_the_column(self):
+        with self.assertRaises(ValueError) as context:
+            student_app.calculate_average(student("x", "50", "50"), SCORES)
+        self.assertIn("math_score", str(context.exception))
+
+    def test_read_arguments_defaults_and_values(self):
+        defaults = student_app.read_arguments([])
+        given = student_app.read_arguments(["a.csv", "60"])
+        self.assertEqual(defaults, ("students.csv", 50.0))
+        self.assertEqual(given, ("a.csv", 60.0))
+
+    def test_read_arguments_rejects_a_bad_pass_mark(self):
+        for bad in ("abc", "101", "-1"):
+            with self.subTest(value=bad):
+                with self.assertRaises(ValueError):
+                    student_app.read_arguments(["a.csv", bad])
+
+    def test_analyse_students_separates_good_and_bad_rows(self):
+        rows = [student("60", "60", "60"), student("x", "1", "1")]
+        results, problems = student_app.analyse_students(rows, SCORES, 50.0)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(problems[0][0], 3)
+
+    def test_successful_run_returns_zero(self):
+        code, _ = self.run_main([self.write_file(GOOD_CSV)])
+        self.assertEqual(code, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
