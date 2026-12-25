@@ -138,5 +138,70 @@ class BoundaryCaseTests(FileTestCase):
         self.assertNotIn("more students", printed)
 
 
+class InvalidInputTests(FileTestCase):
+    """Wrong input must give a clear message and must never crash."""
+
+    def test_non_numeric_mark_is_rejected(self):
+        with self.assertRaises(ValueError):
+            student_app.calculate_average(student("abc", "50", "50"), SCORES)
+
+    def test_blank_mark_is_rejected(self):
+        with self.assertRaises(ValueError):
+            student_app.calculate_average(student("", "50", "50"), SCORES)
+
+    def test_missing_mark_is_rejected(self):
+        with self.assertRaises(ValueError):
+            student_app.calculate_average(student(None, "50", "50"), SCORES)
+
+    def test_mark_above_100_is_rejected(self):
+        with self.assertRaises(ValueError):
+            student_app.calculate_average(student("150", "50", "50"), SCORES)
+
+    def test_negative_mark_is_rejected(self):
+        with self.assertRaises(ValueError):
+            student_app.calculate_average(student("-5", "50", "50"), SCORES)
+
+    def test_summary_of_nothing_is_rejected(self):
+        with self.assertRaises(ValueError):
+            student_app.summarise([])
+
+    def test_missing_file_gives_an_error_message(self):
+        code, printed = self.run_main(["no_such_file.csv"])
+        self.assertEqual(code, 1)
+        self.assertIn("not found", printed.lower())
+
+    def test_pass_mark_that_is_not_a_number(self):
+        code, printed = self.run_main([self.write_file(GOOD_CSV), "abc"])
+        self.assertEqual(code, 1)
+        self.assertIn("not a number", printed)
+
+    def test_pass_mark_outside_0_to_100(self):
+        code, _ = self.run_main([self.write_file(GOOD_CSV), "150"])
+        self.assertEqual(code, 1)
+
+    def test_file_with_no_students(self):
+        path = self.write_file("name,math_score\n")
+        code, _ = self.run_main([path])
+        self.assertEqual(code, 1)
+
+    def test_a_folder_instead_of_a_file(self):
+        code, _ = self.run_main([self.folder.name])
+        self.assertEqual(code, 1)
+
+    def test_file_that_is_not_text(self):
+        path = os.path.join(self.folder.name, "picture.csv")
+        with open(path, "wb") as file:
+            file.write(b"\xff\xfe\x00\x80\x81")
+        code, _ = self.run_main([path])
+        self.assertEqual(code, 1)
+
+    def test_bad_row_is_skipped_and_reported(self):
+        text = GOOD_CSV + "Zed,n/a,50,50\n"
+        code, printed = self.run_main([self.write_file(text)])
+        self.assertEqual(code, 0)
+        self.assertIn("Aisha", printed)
+        self.assertIn("skipped", printed)
+
+
 if __name__ == "__main__":
     unittest.main()
