@@ -90,7 +90,7 @@ python -m pycodestyle student_app.py tests
 ```
 
 ## Continuous integration
-A GitHub Actions workflow (`.github/workflows/tests.yml`) runs the style check and the unit tests on Python 3.9, 3.11 and 3.12 every time code is pushed or a pull request is opened.
+A GitHub Actions workflow (`.github/workflows/tests.yml`) runs the style check and the unit tests on Python 3.11, 3.12 and 3.13 every time code is pushed or a pull request is opened.
 
 ## Project structure
 | File | Purpose |
