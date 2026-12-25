@@ -9,7 +9,6 @@ Example:
     python student_app.py students.csv 50
 """
 import csv
-import os
 import sys
 
 DEFAULT_FILE = "students.csv"
@@ -30,8 +29,16 @@ def find_score_columns(students):
 
 
 def calculate_average(student, score_columns):
-    """Return the average of one student's marks."""
-    scores = [float(student[column]) for column in score_columns]
+    """Return the average of one student's marks. Each mark must be a number from 0 to 100."""
+    scores = []
+    for column in score_columns:
+        try:
+            mark = float(student[column])
+        except (TypeError, ValueError):
+            raise ValueError(f"{column}: '{student[column]}' is not a number") from None
+        if not 0 <= mark <= 100:
+            raise ValueError(f"{column}: {mark:g} is outside the range 0 to 100")
+        scores.append(mark)
     return sum(scores) / len(scores)
 
 
@@ -46,17 +53,21 @@ def student_label(student, position):
 
 
 def analyse_students(students, score_columns, pass_mark=DEFAULT_PASS_MARK):
-    """Return one result dictionary per student: label, marks, average and status."""
-    results = []
+    """Return (results, problems): one result per valid student, and the rows that were skipped."""
+    results, problems = [], []
     for position, student in enumerate(students, start=1):
-        average = calculate_average(student, score_columns)
+        try:
+            average = calculate_average(student, score_columns)
+        except ValueError as error:
+            problems.append((position + 1, student_label(student, position), str(error)))
+            continue
         results.append({
             "label": student_label(student, position),
             "marks": [student[column] for column in score_columns],
             "average": average,
             "status": determine_status(average, pass_mark),
         })
-    return results
+    return results, problems
 
 
 def summarise(results):
@@ -103,26 +114,46 @@ def display_summary(summary, pass_mark):
 
 
 def main(argv=None):
-    """Run the application. Optional arguments: the CSV file and the pass mark."""
+    """Run the application. Optional arguments: the CSV file and the pass mark. Return 0 or 1."""
     args = sys.argv[1:] if argv is None else argv
     path = args[0] if len(args) > 0 else DEFAULT_FILE
-    pass_mark = float(args[1]) if len(args) > 1 else DEFAULT_PASS_MARK
+    try:
+        pass_mark = float(args[1]) if len(args) > 1 else DEFAULT_PASS_MARK
+    except ValueError:
+        print(f"Error: the pass mark '{args[1]}' is not a number")
+        return 1
+    if not 0 <= pass_mark <= 100:
+        print("Error: the pass mark must be between 0 and 100")
+        return 1
 
-    if not os.path.exists(path):
-        print(f"File not found: {path}")
-        return
+    try:
+        students = load_students(path)
+    except FileNotFoundError:
+        print(f"Error: file not found: {path}")
+        return 1
+    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        print(f"Error: cannot read {path}: {error}")
+        return 1
 
-    students = load_students(path)
     score_columns = find_score_columns(students)
     if not students or not score_columns:
-        print("The file has no student records or no mark columns.")
-        return
+        print("Error: the file has no student records or no mark columns")
+        return 1
+
+    results, problems = analyse_students(students, score_columns, pass_mark)
+    if not results:
+        print("Error: no student has valid marks")
+        return 1
 
     print(f"Loaded {len(students)} students with {len(score_columns)} mark columns\n")
-    results = analyse_students(students, score_columns, pass_mark)
     display_students(results, score_columns)
     display_summary(summarise(results), pass_mark)
+    if problems:
+        print(f"\nWARNING: {len(problems)} row(s) skipped because of invalid marks:")
+        for row_number, label, reason in problems:
+            print(f"  row {row_number} ({label}): {reason}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
