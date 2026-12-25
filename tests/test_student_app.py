@@ -1,0 +1,142 @@
+"""Unit tests for the Student Data Application."""
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+
+import student_app
+
+GOOD_CSV = (
+    "name,math_score,reading_score,writing_score\n"
+    "Aisha,78,82,80\n"
+    "Omar,65,70,68\n"
+    "Yusuf,45,50,47\n"
+)
+SCORES = ["math_score", "reading_score", "writing_score"]
+
+
+def student(math, reading, writing):
+    """Return one student record as the program reads it from a file."""
+    return {
+        "name": "Test",
+        "math_score": math,
+        "reading_score": reading,
+        "writing_score": writing,
+    }
+
+
+def many_students(count):
+    """Return CSV text with the given number of students."""
+    header = "name,math_score,reading_score,writing_score\n"
+    return header + "".join(f"S{i},50,50,50\n" for i in range(count))
+
+
+def result(label, average, status):
+    """Return one analysed student, as used by the summary."""
+    return {"label": label, "average": average, "status": status}
+
+
+class FileTestCase(unittest.TestCase):
+    """Base class: gives every test a temporary folder to write files in."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def write_file(self, text, name="students.csv"):
+        path = os.path.join(self.folder.name, name)
+        with open(path, "w", encoding="utf-8", newline="") as file:
+            file.write(text)
+        return path
+
+    def run_main(self, arguments):
+        """Run the program; return (return value, everything it printed)."""
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            with contextlib.redirect_stderr(output):
+                code = student_app.main(arguments)
+        return code, output.getvalue()
+
+
+class NormalCaseTests(FileTestCase):
+    """Typical, valid input."""
+
+    def test_average_of_normal_marks(self):
+        marks = student("60", "48", "52")
+        average = student_app.calculate_average(marks, SCORES)
+        self.assertAlmostEqual(average, 53.3333, places=3)
+
+    def test_pass_and_fail_status(self):
+        self.assertEqual(student_app.determine_status(75.0), "Pass")
+        self.assertEqual(student_app.determine_status(30.0), "Fail")
+
+    def test_find_score_columns(self):
+        row = {"name": "A", "gender": "f", "math score": "1",
+               "writing_mark": "2"}
+        found = student_app.find_score_columns([row])
+        self.assertEqual(found, ["math score", "writing_mark"])
+
+    def test_load_students_reads_every_row(self):
+        students = student_app.load_students(self.write_file(GOOD_CSV))
+        self.assertEqual(len(students), 3)
+        self.assertEqual(students[0]["name"], "Aisha")
+
+    def test_summary_counts_and_average(self):
+        results = [
+            result("A", 80.0, "Pass"),
+            result("B", 60.0, "Pass"),
+            result("C", 40.0, "Fail"),
+        ]
+        summary = student_app.summarise(results)
+        self.assertEqual((summary["total"], summary["passed"]), (3, 2))
+        self.assertEqual(summary["failed"], 1)
+        self.assertAlmostEqual(summary["pass_rate"], 66.667, places=2)
+        self.assertAlmostEqual(summary["class_average"], 60.0)
+        self.assertEqual(summary["highest"][0], "A")
+
+    def test_program_shows_table_and_summary(self):
+        path = self.write_file(GOOD_CSV)
+        _, printed = self.run_main([path, "50"])
+        for text in ("Aisha", "80.0", "SUMMARY", "Pass rate", "66.7%"):
+            self.assertIn(text, printed)
+
+
+class BoundaryCaseTests(FileTestCase):
+    """Values on the edge of what is allowed."""
+
+    def test_average_exactly_at_the_pass_mark_passes(self):
+        self.assertEqual(student_app.determine_status(50.0, 50.0), "Pass")
+
+    def test_average_just_below_the_pass_mark_fails(self):
+        self.assertEqual(student_app.determine_status(49.99, 50.0), "Fail")
+
+    def test_lowest_and_highest_possible_marks(self):
+        lowest = student("0", "0", "0")
+        highest = student("100", "100", "100")
+        low = student_app.calculate_average(lowest, SCORES)
+        high = student_app.calculate_average(highest, SCORES)
+        self.assertEqual((low, high), (0.0, 100.0))
+
+    def test_extreme_pass_marks(self):
+        self.assertEqual(student_app.determine_status(0.0, 0.0), "Pass")
+        self.assertEqual(student_app.determine_status(100.0, 100.0), "Pass")
+        self.assertEqual(student_app.determine_status(99.9, 100.0), "Fail")
+
+    def test_single_student_is_highest_and_lowest(self):
+        summary = student_app.summarise([result("Only", 70.0, "Pass")])
+        self.assertEqual(summary["highest"], summary["lowest"])
+
+    def test_table_shows_at_most_20_students(self):
+        path = self.write_file(many_students(21))
+        _, printed = self.run_main([path])
+        self.assertIn("... and 1 more students", printed)
+
+    def test_exactly_20_students_are_all_shown(self):
+        path = self.write_file(many_students(20))
+        _, printed = self.run_main([path])
+        self.assertNotIn("more students", printed)
+
+
+if __name__ == "__main__":
+    unittest.main()
